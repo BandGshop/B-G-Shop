@@ -707,8 +707,6 @@
             </div>
         </div>
 
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0" integrity="sha384-JBR+x8blGwjDRO63aHCGiZMD4VNiTR4ZUGA+N6ZKLf3zNt1fK8IBpcgPaMrxqWBp" crossorigin="anonymous"></script>
-        <script src="js/supabase-client.js"></script>
         <script src="js/app.js"></script>
         <script>
                         // Check if user is admin. If not, show a styled access message in admin content area.
@@ -732,7 +730,7 @@
                                                     <section class="access-message">
                                                         <div class="access-card">
                                                             <h2>Accès réservé aux administrateurs</h2>
-                                                            <p>${accessError || (user ? "Ce compte Supabase est connecté, mais son rôle dans profiles n’est pas admin." : "Vous devez être connecté en tant qu'administrateur pour consulter cette page.")}</p>
+                                                            <p>${accessError || "Vous devez être connecté en tant qu'administrateur pour consulter cette page."}</p>
                                                             <div class="access-actions">
                                                                 <a class="btn btn-primaire" href="login.html">Se connecter</a>
                                                                 <a class="btn btn-secondaire" href="index.html">Retour à l'accueil</a>
@@ -799,9 +797,7 @@
                         category: document.getElementById("product-category").value,
                         location: document.getElementById("product-location").value.trim(),
                         price: parseFloat(document.getElementById("product-price").value),
-                        image: compressedImage && !window.bgSupabase?.getClient()
-                            ? await app.getVideoDataURL(compressedImage)
-                            : imageUrl,
+                        image: imageUrl,
                         description: document.getElementById("product-description").value,
                         trending: document.getElementById("product-trending").checked,
                     };
@@ -965,18 +961,7 @@
                 count.textContent = "";
 
                 try {
-                    const client = window.bgSupabase?.getClient();
-                    let users;
-                    if (client) {
-                        const { data, error } = await client
-                            .from("profiles")
-                            .select("id, email, name, role, created_at")
-                            .order("created_at", { ascending: false });
-                        if (error) throw error;
-                        users = data || [];
-                    } else {
-                        users = JSON.parse(localStorage.getItem("bgshop_users") || "[]");
-                    }
+                    const users = JSON.parse(localStorage.getItem("bgshop_users") || "[]");
 
                     count.textContent = `${users.length} compte${users.length > 1 ? "s" : ""}`;
                     if (!users.length) {
@@ -1062,8 +1047,7 @@
                     }
 
                     const expiresAtValue = expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null;
-                    const client = window.bgSupabase?.getClient();
-                    let promo = {
+                    const promo = {
                         id: Date.now(),
                         code,
                         partner_name: partnerName,
@@ -1077,18 +1061,6 @@
                         created_at: new Date().toISOString(),
                         createdAt: new Date().toISOString()
                     };
-                    if (client) {
-                        const { data, error } = await client.from('promo_codes').insert({
-                            code,
-                            partner_name: partnerName,
-                            discount_percent: discountPercent,
-                            description,
-                            active: true,
-                            expires_at: expiresAtValue
-                        }).select('*').single();
-                        if (error) throw error;
-                        promo = data;
-                    }
                     localStorage.setItem('bgshop_promo_codes', JSON.stringify([promo, ...currentCodes]));
                     event.target.reset();
                     await loadPromoCodes();
@@ -1099,15 +1071,9 @@
 
             async function togglePromoCodeStatus(promoId, currentActive) {
                 try {
-                    const client = window.bgSupabase?.getClient();
-                    if (client) {
-                        const { error } = await client.from('promo_codes').update({ active: !currentActive }).eq('id', promoId);
-                        if (error) throw error;
-                    } else {
-                        const currentCodes = await app.getPromoCodes();
-                        const updated = currentCodes.map((promo) => promo.id === promoId ? { ...promo, active: !currentActive } : promo);
-                        localStorage.setItem('bgshop_promo_codes', JSON.stringify(updated));
-                    }
+                    const currentCodes = await app.getPromoCodes();
+                    const updated = currentCodes.map((promo) => promo.id === promoId ? { ...promo, active: !currentActive } : promo);
+                    localStorage.setItem('bgshop_promo_codes', JSON.stringify(updated));
                     await loadPromoCodes();
                 } catch (error) {
                     alert(error.message || 'Impossible de mettre à jour le statut du code.');
@@ -1117,14 +1083,8 @@
             async function deletePromoCode(promoId) {
                 if (!confirm('Supprimer ce code promo ?')) return;
                 try {
-                    const client = window.bgSupabase?.getClient();
-                    if (client) {
-                        const { error } = await client.from('promo_codes').delete().eq('id', promoId);
-                        if (error) throw error;
-                    } else {
-                        const currentCodes = await app.getPromoCodes();
-                        localStorage.setItem('bgshop_promo_codes', JSON.stringify(currentCodes.filter((promo) => promo.id !== promoId)));
-                    }
+                    const currentCodes = await app.getPromoCodes();
+                    localStorage.setItem('bgshop_promo_codes', JSON.stringify(currentCodes.filter((promo) => promo.id !== promoId)));
                     await loadPromoCodes();
                 } catch (error) {
                     alert(error.message || 'Impossible de supprimer le code promo.');
@@ -1272,13 +1232,7 @@
                 if (!confirm("Supprimer cette vidéo ?")) {
                     return;
                 }
-                const client = window.bgSupabase?.getClient();
                 try {
-                    if (client) {
-                        const { data, error } = await client.from('videos').delete().eq('id', videoId).select('id');
-                        if (error) throw error;
-                        if (!data?.length) throw new Error('La vidéo est introuvable ou votre compte admin n’est pas autorisé.');
-                    }
                     const videos = app.getVideos().filter((video) => video.id !== videoId);
                     localStorage.setItem("bgshop_videos", JSON.stringify(videos));
                     loadVideoManagement();
@@ -1321,7 +1275,7 @@
             }
 
             // Initialize app data and then check admin access
-            app.init().catch((error) => console.error("Échec du chargement Supabase :", error)).then(async () => {
+            app.init().then(async () => {
                 if (await checkAdminAccess()) loadDashboard();
             });
         </script>

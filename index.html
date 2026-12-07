@@ -142,8 +142,6 @@
         <a href="settings.html"><strong>⚙</strong><span>Paramètres</span></a>
     </nav>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0" integrity="sha384-JBR+x8blGwjDRO63aHCGiZMD4VNiTR4ZUGA+N6ZKLf3zNt1fK8IBpcgPaMrxqWBp" crossorigin="anonymous"></script>
-    <script src="js/supabase-client.js"></script>
     <script src="js/app.js"></script>
     <script>
         const escapeHtml = (value) => String(value || '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -151,7 +149,6 @@
             document.getElementById('category-strip').innerHTML = app.getCategories().map((category) => `<a href="categories.html?category=${encodeURIComponent(category.name)}">${escapeHtml(category.name)}</a>`).join('');
         }
         let productsLoaded = false;
-        let productsLoadFailed = false;
         function renderProducts() {
             const query = document.getElementById('product-search').value.trim().toLowerCase();
             const locationQuery = document.getElementById('location-search').value.trim().toLowerCase();
@@ -164,7 +161,7 @@
             });
             document.getElementById('market-section-title').textContent = isSearching ? 'Résultats de recherche' : 'Articles tendances';
             document.getElementById('result-count').textContent = `${products.length} article${products.length > 1 ? 's' : ''}`;
-            document.getElementById('trending-products').innerHTML = products.length ? products.map((product, index) => `<article class="market-card" onclick="goToProduct(${Number(product.id)})"><img src="${escapeHtml(product.image || 'images/ad-placeholder.svg')}" alt="${escapeHtml(product.title)}" width="640" height="420" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async" ${index === 0 ? 'fetchpriority="high"' : ''} /><div class="market-card-info"><div class="market-card-category">${escapeHtml(product.category)}</div>${product.location ? `<div class="market-card-location">${escapeHtml(product.location)}</div>` : ''}<h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description).slice(0, 72)}...</p><div class="market-card-footer"><div class="market-price">${Number(product.price)} FCFA</div><button class="cart-add" onclick="event.stopPropagation(); addToCart(${Number(product.id)})">Ajouter</button></div></div></article>`).join('') : productsLoadFailed ? '<p role="alert">Impossible de charger les articles. Vérifiez votre connexion et réessayez.</p>' : productsLoaded ? (isSearching ? '<p>Aucun article ne correspond à votre recherche.</p>' : '<p>Aucun article tendance pour le moment.</p>') : '<p role="status">Chargement des articles…</p>';
+            document.getElementById('trending-products').innerHTML = products.length ? products.map((product, index) => `<article class="market-card" onclick="goToProduct(${Number(product.id)})"><img src="${escapeHtml(product.image || 'images/ad-placeholder.svg')}" alt="${escapeHtml(product.title)}" width="640" height="420" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async" ${index === 0 ? 'fetchpriority="high"' : ''} /><div class="market-card-info"><div class="market-card-category">${escapeHtml(product.category)}</div>${product.location ? `<div class="market-card-location">${escapeHtml(product.location)}</div>` : ''}<h3>${escapeHtml(product.title)}</h3><p>${escapeHtml(product.description).slice(0, 72)}...</p><div class="market-card-footer"><div class="market-price">${Number(product.price)} FCFA</div><button class="cart-add" onclick="event.stopPropagation(); addToCart(${Number(product.id)})">Ajouter</button></div></div></article>`).join('') : productsLoaded ? (isSearching ? '<p>Aucun article ne correspond à votre recherche.</p>' : '<p>Aucun article tendance pour le moment.</p>') : '<p role="status">Chargement des articles…</p>';
         }
         function addToCart(productId) { app.addToCart(productId); window.location.href = 'panier.html'; }
         function goToProduct(productId) { window.location.href = `product-detail.html?id=${productId}`; }
@@ -177,20 +174,7 @@
             renderProducts();
             document.getElementById('product-search').addEventListener('input', renderProducts);
             document.getElementById('location-search').addEventListener('input', renderProducts);
-            window.addEventListener('bgshop-products-synced', () => {
-                productsLoaded = true;
-                renderProducts();
-            });
-            window.addEventListener('bgshop-products-sync-error', () => {
-                productsLoaded = true;
-                productsLoadFailed = true;
-                renderProducts();
-            });
-            await app.ready?.catch((error) => {
-                productsLoadFailed = true;
-                console.error('Échec du chargement Supabase :', error);
-            });
-            if (!productsLoaded && window.bgSupabase?.getClient()) productsLoadFailed = true;
+            await app.ready;
             productsLoaded = true;
             renderProducts();
             const ads = app.getAdVideos();

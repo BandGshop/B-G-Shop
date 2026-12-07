@@ -57,8 +57,6 @@
       </div>
     </div>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0" integrity="sha384-JBR+x8blGwjDRO63aHCGiZMD4VNiTR4ZUGA+N6ZKLf3zNt1fK8IBpcgPaMrxqWBp" crossorigin="anonymous"></script>
-  <script src="js/supabase-client.js"></script>
   <script src="js/app.js"></script>
   <script>
     const translations = {
@@ -115,7 +113,7 @@
       } catch (error) { status.textContent = error.message || 'Impossible d’importer les vidéos.'; }
     }
     document.addEventListener('DOMContentLoaded', async () => {
-      await app.ready?.catch((error) => console.error('Échec du chargement Supabase :', error));
+      await app.ready;
       if (!requireUser()) return; settings = app.getUserSettings(user.email); app.applyUserSettings(settings); applyLanguage(settings.language); $('language').value = settings.language; $('site-bg-type').value = settings.siteBackground.type; $('message-bg-type').value = settings.messageBackground.type; $('admin-settings-tab').style.display = user.role === 'admin' ? 'block' : 'none';
       renderContent(); toggleOptions('site'); toggleOptions('message'); if (user.role === 'admin') { renderHelp(); renderAdManagement(); }
       document.querySelectorAll('.settings-nav button').forEach((button) => button.addEventListener('click', () => {

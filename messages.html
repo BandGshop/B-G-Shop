@@ -326,8 +326,6 @@
             </div>
         </main>
 
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0" integrity="sha384-JBR+x8blGwjDRO63aHCGiZMD4VNiTR4ZUGA+N6ZKLf3zNt1fK8IBpcgPaMrxqWBp" crossorigin="anonymous"></script>
-        <script src="js/supabase-client.js"></script>
         <script src="js/app.js"></script>
         <script>
             let currentUser = null;
@@ -337,7 +335,7 @@
             })[character]);
 
             document.addEventListener("DOMContentLoaded", async () => {
-                await app.ready?.catch((error) => console.error("Échec du chargement Supabase :", error));
+                await app.ready;
                 currentUser = app.checkAuth();
                 updateAuthUI();
                 renderMessagesPage();
@@ -346,10 +344,6 @@
                 if (form) {
                     form.addEventListener("submit", handleMessageSubmit);
                 }
-                window.addEventListener("bgshop-data-synced", () => {
-                    currentUser = app.checkAuth();
-                    renderMessagesPage();
-                });
             });
 
             function renderMessagesPage() {

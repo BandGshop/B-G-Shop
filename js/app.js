@@ -213,14 +213,61 @@ function applySiteLanguage(language) {
 const app = {
   pendingVideoViews: new Set(),
   productLoadError: null,
+  authLoadError: null,
 
   // Initialize app data
   init() {
     this.ensureDefaultData();
-    this.checkAuth();
     this.requestNotificationPermissionOnInteraction();
-    if (!this.ready) this.ready = this.loadProductsFromSupabase();
+    if (!this.ready) {
+      this.ready = (async () => {
+        try {
+          await this.restoreSupabaseUser();
+          this.authLoadError = null;
+        } catch (error) {
+          this.authLoadError = error instanceof Error ? error.message : String(error);
+          localStorage.removeItem('bgshop_currentUser');
+          console.error('Impossible de restaurer la session Supabase.', error);
+        }
+        await this.loadProductsFromSupabase();
+      })();
+    }
     return this.ready;
+  },
+
+  async restoreSupabaseUser() {
+    if (!window.supabaseClient) {
+      localStorage.removeItem('bgshop_currentUser');
+      return null;
+    }
+
+    const { data: { user }, error } = await window.supabaseClient.auth.getUser();
+    if (error) throw error;
+    if (!user) {
+      localStorage.removeItem('bgshop_currentUser');
+      return null;
+    }
+
+    return this.loadProfile(user.id);
+  },
+
+  async loadProfile(userId) {
+    const { data: profile, error } = await window.supabaseClient
+      .from('profiles')
+      .select('id, email, name, profile_image, role')
+      .eq('id', userId)
+      .single();
+    if (error) throw error;
+
+    const user = {
+      id: profile.id,
+      email: profile.email,
+      name: profile.name,
+      profileImage: profile.profile_image || '',
+      role: profile.role
+    };
+    localStorage.setItem('bgshop_currentUser', JSON.stringify(user));
+    return user;
   },
 
   async loadProductsFromSupabase() {
@@ -344,39 +391,50 @@ const app = {
   },
 
   async getAuthenticatedUser() {
-    return this.checkAuth();
+    if (!window.supabaseClient) return null;
+    const { data: { user }, error } = await window.supabaseClient.auth.getUser();
+    if (error) throw error;
+    if (!user) {
+      localStorage.removeItem('bgshop_currentUser');
+      return null;
+    }
+    return this.loadProfile(user.id);
   },
 
   async login(email, password) {
-    const users = JSON.parse(localStorage.getItem('bgshop_users') || '[]');
-    const user = users.find(u => u.email === email && u.password === password);
-    if (user) {
-      localStorage.setItem('bgshop_currentUser', JSON.stringify(user));
-      return { success: true, user };
-    }
-    return { success: false, message: 'Email ou mot de passe incorrect' };
+    if (!window.supabaseClient) throw new Error('Le service Supabase est indisponible.');
+    const { data, error } = await window.supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    const user = await this.loadProfile(data.user.id);
+    return { success: true, user };
   },
 
   async register(email, password, name, profileImage = '') {
-    const users = JSON.parse(localStorage.getItem('bgshop_users') || '[]');
-    if (users.find(u => u.email === email)) {
-      return { success: false, message: 'Email déjà utilisé' };
-    }
-    const newUser = {
-      id: Math.max(...users.map(u => u.id), 0) + 1,
+    if (!window.supabaseClient) throw new Error('Le service Supabase est indisponible.');
+    const { data, error } = await window.supabaseClient.auth.signUp({
       email,
       password,
-      name,
-      profileImage,
-      role: 'user'
-    };
-    users.push(newUser);
-    localStorage.setItem('bgshop_users', JSON.stringify(users));
-    localStorage.setItem('bgshop_currentUser', JSON.stringify(newUser));
-    return { success: true, user: newUser };
+      options: { data: { name } }
+    });
+    if (error) throw error;
+    if (!data.session) return { success: true, requiresEmailConfirmation: true };
+
+    if (profileImage) {
+      const { error: profileError } = await window.supabaseClient
+        .from('profiles')
+        .update({ profile_image: profileImage })
+        .eq('id', data.user.id);
+      if (profileError) throw profileError;
+    }
+    const user = await this.loadProfile(data.user.id);
+    return { success: true, user };
   },
 
-  logout() {
+  async logout() {
+    if (window.supabaseClient) {
+      const { error } = await window.supabaseClient.auth.signOut();
+      if (error) throw error;
+    }
     localStorage.removeItem('bgshop_currentUser');
   },
 
@@ -545,19 +603,83 @@ const app = {
   },
 
   async addProduct(product, imageFile) {
-    const products = this.getProducts();
-    if (imageFile) product.image = await this.getVideoDataURL(imageFile);
-    product.id = Math.max(...products.map((item) => Number(item.id) || 0), 0) + 1;
-    product.postedDate = new Date().toISOString();
-    products.push(product);
-    localStorage.setItem('bgshop_products', JSON.stringify(products));
-    return product;
+    const user = await this.getAuthenticatedUser();
+    if (!user || user.role !== 'admin') throw new Error('Seul un administrateur Supabase peut ajouter un article.');
+
+    let uploadedImagePath = null;
+    let image = product.image || null;
+    if (imageFile) {
+      const extension = imageFile.type.split('/')[1]?.replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '') || 'img';
+      uploadedImagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await window.supabaseClient.storage
+        .from('product-images')
+        .upload(uploadedImagePath, imageFile, { contentType: imageFile.type, upsert: false });
+      if (uploadError) throw uploadError;
+      image = window.supabaseClient.storage.from('product-images').getPublicUrl(uploadedImagePath).data.publicUrl;
+    }
+
+    const { data, error } = await window.supabaseClient
+      .from('products')
+      .insert({
+        seller_id: user.id,
+        title: product.title,
+        category: product.category,
+        price: product.price,
+        image,
+        description: product.description,
+        location: product.location || '',
+        trending: Boolean(product.trending)
+      })
+      .select('id, seller_id, title, category, price, image, description, location, trending, created_at')
+      .single();
+
+    if (error) {
+      if (uploadedImagePath) {
+        const { error: cleanupError } = await window.supabaseClient.storage
+          .from('product-images')
+          .remove([uploadedImagePath]);
+        if (cleanupError) console.error('Impossible de supprimer l’image après l’échec de la création du produit.', cleanupError);
+      }
+      throw error;
+    }
+
+    const savedProduct = {
+      ...data,
+      id: Number(data.id),
+      price: Number(data.price),
+      trending: Boolean(data.trending),
+      postedDate: data.created_at,
+      views: []
+    };
+    localStorage.setItem('bgshop_products', JSON.stringify([savedProduct, ...this.getProducts()]));
+    return savedProduct;
   },
 
   async deleteProduct(productId) {
-    const products = this.getProducts().filter((product) => String(product.id) !== String(productId));
+    const user = await this.getAuthenticatedUser();
+    if (!user || user.role !== 'admin') throw new Error('Seul un administrateur Supabase peut supprimer un article.');
+
+    const product = this.getProducts().find((item) => String(item.id) === String(productId));
+    const { data, error } = await window.supabaseClient
+      .from('products')
+      .delete()
+      .eq('id', productId)
+      .select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('Article introuvable ou suppression non autorisée.');
+
+    const products = this.getProducts().filter((item) => String(item.id) !== String(productId));
     localStorage.setItem('bgshop_products', JSON.stringify(products));
-    return true;
+
+    const imagePrefix = `${window.SUPABASE_URL}/storage/v1/object/public/product-images/`;
+    if (product?.image?.startsWith(imagePrefix)) {
+      const imagePath = decodeURIComponent(product.image.slice(imagePrefix.length));
+      const { error: cleanupError } = await window.supabaseClient.storage
+        .from('product-images')
+        .remove([imagePath]);
+      if (cleanupError) return { storageCleanupError: cleanupError.message };
+    }
+    return { storageCleanupError: null };
   },
 
   getCategories() {
@@ -1184,8 +1306,12 @@ function updateAuthUI() {
   }
 }
 
-function handleLogout() {
-  app.logout();
-  updateAuthUI();
-  window.location.href = 'index.html';
+async function handleLogout() {
+  try {
+    await app.logout();
+    updateAuthUI();
+    window.location.href = 'index.html';
+  } catch (error) {
+    alert(error.message || 'Impossible de vous déconnecter.');
+  }
 }

@@ -12,9 +12,11 @@ Ouvrez `index.html` dans un navigateur ou servez le dossier avec un serveur web 
 
 ## État des données
 
-Le client JavaScript Supabase est configuré pour le projet. L’accueil, le catalogue et les fiches produit lisent les produits depuis la table `products`. Les autres données (comptes, commandes, messages et préférences) utilisent encore le `localStorage` du navigateur : elles ne sont pas partagées entre visiteurs ni entre appareils et peuvent être effacées en supprimant les données du navigateur.
+Le client JavaScript Supabase est configuré pour le projet. L’accueil, le catalogue et les fiches produit lisent les produits depuis la table `products`. La connexion et l’inscription utilisent Supabase Auth. L’ajout et la suppression de produits dans l’administration sont enregistrés dans Supabase ; les images importées sont stockées dans le bucket `product-images`.
 
-Les modifications de produits depuis l’administration ne sont pas encore enregistrées dans Supabase. L’authentification locale n’est pas sécurisée ; ces fonctionnalités doivent être migrées avant tout déploiement réel.
+Connectez-vous avec les identifiants du compte créé dans Supabase Auth. Le compte doit avoir le rôle `admin` dans `public.profiles` pour gérer les produits. Les anciens comptes créés uniquement dans le navigateur ne sont pas des comptes Supabase et ne peuvent pas se connecter.
+
+Les autres données (commandes, messages, vidéos et préférences) utilisent encore le `localStorage` du navigateur et ne sont pas partagées entre visiteurs ou appareils.
 
 ## Médias importés
 

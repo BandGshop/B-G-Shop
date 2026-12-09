@@ -804,6 +804,8 @@
                     };
                     await app.addProduct(product, compressedImage);
 
+                    loadProductsList();
+                    loadDashboard();
                     const msg = document.getElementById("success-message");
                     msg.textContent = "✓ Article ajouté avec succès!";
                     msg.className = "success-message";
@@ -889,9 +891,12 @@
             async function deleteProduct(productId) {
                 if (confirm("Êtes-vous sûr de vouloir supprimer cet article?")) {
                     try {
-                        await app.deleteProduct(productId);
+                        const result = await app.deleteProduct(productId);
                         loadProductsList();
                         loadDashboard();
+                        if (result.storageCleanupError) {
+                            alert(`Article supprimé, mais son image n’a pas pu être retirée du stockage : ${result.storageCleanupError}`);
+                        }
                     } catch (error) {
                         alert(error.message || "Impossible de supprimer l'article.");
                     }
@@ -1270,9 +1275,13 @@
                 }
             }
 
-            function handleAdminLogout() {
-                app.logout();
-                window.location.href = "login.html";
+            async function handleAdminLogout() {
+                try {
+                    await app.logout();
+                    window.location.href = "login.html";
+                } catch (error) {
+                    alert(error.message || "Impossible de vous déconnecter.");
+                }
             }
 
             // Initialize app data and then check admin access

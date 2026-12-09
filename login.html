@@ -207,11 +207,15 @@
                 }
                 document.getElementById("login-email-error").textContent = "";
 
-                const result = await app.login(email, password);
-                if (result.success) {
-                    window.location.href = "index.html";
-                } else {
-                    document.getElementById("login-error").textContent = result.message;
+                const loginButton = document.querySelector("#login-form .form-actions button");
+                loginButton.disabled = true;
+                try {
+                    const result = await app.login(email, password);
+                    window.location.href = result.user.role === "admin" ? "admin.html" : "index.html";
+                } catch (error) {
+                    document.getElementById("login-error").textContent = error.message || "Impossible de se connecter.";
+                } finally {
+                    loginButton.disabled = false;
                 }
             }
 
@@ -279,8 +283,12 @@
                         }
                     }
                     const result = await app.register(email.trim(), password, name.trim(), profileImage);
-                    if (result.success) window.location.href = "index.html";
-                    else document.getElementById("register-error").textContent = result.message;
+                    if (result.requiresEmailConfirmation) {
+                        document.getElementById("register-error").textContent = "Compte créé. Consultez votre boîte mail et confirmez votre adresse avant de vous connecter.";
+                        document.getElementById("register-error").className = "success-message";
+                    } else if (result.success) {
+                        window.location.href = "index.html";
+                    }
                 } catch (error) {
                     document.getElementById("register-error").textContent = error.message || "Impossible de créer le compte.";
                 } finally {

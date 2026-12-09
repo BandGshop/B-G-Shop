@@ -104,6 +104,7 @@
 
         <section class="market-main" id="trending">
             <div class="market-heading"><div><p class="eyebrow">Sélection B&G</p><h2 id="market-section-title">Articles tendances</h2></div><p id="result-count"></p></div>
+            <p id="product-load-error" role="status" hidden></p>
             <div class="market-grid" id="trending-products"></div>
         </section>
     </main>
@@ -177,6 +178,11 @@
             document.getElementById('location-search').addEventListener('input', renderProducts);
             await app.ready;
             productsLoaded = true;
+            const productLoadError = document.getElementById('product-load-error');
+            if (app.productLoadError) {
+                productLoadError.textContent = 'Impossible de charger les produits depuis Supabase. Les données locales sont affichées.';
+                productLoadError.hidden = false;
+            }
             renderProducts();
             const ads = app.getAdVideos();
             if (ads.length) {

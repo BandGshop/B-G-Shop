@@ -212,14 +212,43 @@ function applySiteLanguage(language) {
 
 const app = {
   pendingVideoViews: new Set(),
+  productLoadError: null,
 
   // Initialize app data
   init() {
     this.ensureDefaultData();
     this.checkAuth();
     this.requestNotificationPermissionOnInteraction();
-    if (!this.ready) this.ready = Promise.resolve();
+    if (!this.ready) this.ready = this.loadProductsFromSupabase();
     return this.ready;
+  },
+
+  async loadProductsFromSupabase() {
+    if (!window.supabaseClient) return;
+
+    try {
+      const { data, error } = await window.supabaseClient
+        .from('products')
+        .select('id, seller_id, title, category, price, image, description, location, trending, created_at')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error('Supabase a renvoyé une liste de produits invalide.');
+
+      const products = data.map((product) => ({
+        ...product,
+        id: Number(product.id),
+        price: Number(product.price),
+        trending: Boolean(product.trending),
+        postedDate: product.created_at,
+        views: []
+      }));
+      localStorage.setItem('bgshop_products', JSON.stringify(products));
+      this.productLoadError = null;
+    } catch (error) {
+      this.productLoadError = error instanceof Error ? error.message : String(error);
+      console.error('Impossible de charger les produits depuis Supabase. Les données locales sont conservées.', error);
+    }
   },
 
   // Ensure default data exists in localStorage

@@ -12,9 +12,9 @@ Ouvrez `index.html` dans un navigateur ou servez le dossier avec un serveur web 
 
 ## État des données
 
-Le client JavaScript Supabase est configuré pour le projet, mais les fonctionnalités du site ne l’utilisent pas encore. Les produits, comptes, commandes, messages et préférences sont toujours enregistrés dans le `localStorage` du navigateur : ils ne sont pas partagés entre visiteurs ni entre appareils et peuvent être effacés en supprimant les données du navigateur.
+Le client JavaScript Supabase est configuré pour le projet. L’accueil, le catalogue et les fiches produit lisent les produits depuis la table `products`. Les autres données (comptes, commandes, messages et préférences) utilisent encore le `localStorage` du navigateur : elles ne sont pas partagées entre visiteurs ni entre appareils et peuvent être effacées en supprimant les données du navigateur.
 
-Ce mode est destiné aux essais locaux uniquement. Il ne fournit pas une authentification sécurisée ni un stockage adapté à la production. Les fonctionnalités devront être migrées vers Supabase avant tout déploiement réel.
+Les modifications de produits depuis l’administration ne sont pas encore enregistrées dans Supabase. L’authentification locale n’est pas sécurisée ; ces fonctionnalités doivent être migrées avant tout déploiement réel.
 
 ## Médias importés
 

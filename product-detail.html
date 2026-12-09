@@ -251,6 +251,7 @@
         <div class="product-detail-container" id="product-container">
             <!-- Product will be loaded here -->
         </div>
+        <p id="product-load-error" role="status" hidden></p>
 
         <!-- Related Products -->
         <div class="related-products">
@@ -614,6 +615,11 @@
                 if (app.getProduct(currentProductId)) loadProductDetail();
                 await app.ready;
                 productCatalogLoaded = true;
+                const productLoadError = document.getElementById("product-load-error");
+                if (productLoadError && app.productLoadError) {
+                    productLoadError.textContent = "Impossible de charger les produits depuis Supabase. Les données locales sont affichées.";
+                    productLoadError.hidden = false;
+                }
                 loadProductDetail();
                 togglePaymentFields();
             });

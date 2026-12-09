@@ -208,6 +208,7 @@
             <div class="products-grid" id="products-grid">
                 <!-- Products will be loaded here -->
             </div>
+            <p id="product-load-error" role="status" hidden></p>
 
             <!-- Empty State -->
             <div class="empty-state" id="empty-state" style="display: none">
@@ -320,6 +321,11 @@
                     button.classList.toggle("active", category === (currentCategory || "Tous les produits"));
                 });
                 await app.ready;
+                const productLoadError = document.getElementById("product-load-error");
+                if (app.productLoadError) {
+                    productLoadError.textContent = "Impossible de charger les produits depuis Supabase. Les données locales sont affichées.";
+                    productLoadError.hidden = false;
+                }
                 loadProducts();
             });
         </script>

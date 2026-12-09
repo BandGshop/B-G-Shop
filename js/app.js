@@ -1,3 +1,13 @@
+window.SUPABASE_URL = 'https://dmijkrnrxfqlnpaodply.supabase.co';
+if (window.supabase?.createClient) {
+  window.supabaseClient = window.supabase.createClient(
+    window.SUPABASE_URL,
+    'sb_publishable_qCSq54qg7rT9IKBucTt7GA_oQR8mesO'
+  );
+} else {
+  console.error('Le client JavaScript Supabase n’a pas pu être chargé.');
+}
+
 // ===== SYSTEM DATA MANAGEMENT =====
 const interfacePhrases = [
   ['Accueil', 'Home', 'Inicio', 'Главная', 'Início', 'Startseite', '首页'],

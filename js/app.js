@@ -745,6 +745,42 @@ const app = {
     return JSON.parse(localStorage.getItem('bgshop_orders'));
   },
 
+  async getAdminOrders() {
+    if (!window.supabaseClient) throw new Error('Le service Supabase est indisponible.');
+
+    const { data, error } = await window.supabaseClient
+      .from('orders')
+      .select(`
+        id,
+        customer_name,
+        customer_phone,
+        customer_address,
+        payment_method,
+        payment_proof,
+        final_total,
+        status,
+        created_at,
+        order_items (product_title, quantity)
+      `)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    return data.map((order) => ({
+      id: order.id,
+      customerName: order.customer_name,
+      customerPhone: order.customer_phone,
+      customerAddress: order.customer_address,
+      productTitle: order.order_items
+        .map((item) => `${item.product_title}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`)
+        .join(', '),
+      paymentMethod: order.payment_method,
+      paymentProof: order.payment_proof,
+      finalTotal: order.final_total,
+      status: order.status,
+      createdDate: order.created_at
+    }));
+  },
+
   getVideos() {
     return JSON.parse(localStorage.getItem('bgshop_videos'));
   },
@@ -1040,13 +1076,18 @@ const app = {
     });
   },
 
-  getAdminDashboardData() {
-    const orders = this.getOrders();
+  async getAdminDashboardData() {
+    if (!window.supabaseClient) throw new Error('Le service Supabase est indisponible.');
+
+    const { data: orders, error } = await window.supabaseClient
+      .from('orders')
+      .select('status');
+    if (error) throw error;
+
     return {
       totalOrders: orders.length,
       pendingOrders: orders.filter(o => o.status === 'pending').length,
-      completedOrders: orders.filter(o => o.status === 'completed').length,
-      orders: orders.sort((a, b) => new Date(b.createdDate) - new Date(a.createdDate))
+      completedOrders: orders.filter(o => o.status === 'completed').length
     };
   },
 

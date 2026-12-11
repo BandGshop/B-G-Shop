@@ -584,6 +584,7 @@ grant update (name, profile_image) on public.profiles to authenticated;
 grant select on public.products to anon, authenticated;
 grant insert, update, delete on public.products to authenticated;
 grant usage, select on sequence public.products_id_seq to authenticated;
+grant select on public.orders, public.order_items to authenticated;
 
 create or replace function public.get_video_engagement_counts(p_video_ids bigint[])
 returns table (video_id bigint, view_count bigint, like_count bigint)

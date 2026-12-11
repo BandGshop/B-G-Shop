@@ -556,6 +556,7 @@
                     <div class="admin-header">
                         <h1>Commandes</h1>
                     </div>
+                    <p>Cette liste affiche les commandes déjà enregistrées dans Supabase. La création des commandes sera connectée dans une prochaine étape.</p>
 
                     <div class="orders-table-wrap">
                         <table class="orders-table">
@@ -565,11 +566,12 @@
                                     <th>Client</th>
                                     <th>Téléphone</th>
                                     <th>Article</th>
+                                    <th>Total</th>
                                     <th>Paiement</th>
                                     <th>Statut</th>
                                     <th>Date</th>
                                     <th>Preuve</th>
-                                    <th>Action</th>
+                                    <th>Adresse</th>
                                 </tr>
                             </thead>
                             <tbody id="orders-tbody">
@@ -767,13 +769,20 @@
                 if (sectionId === "videos") loadVideoManagement();
             }
 
-            function loadDashboard() {
-                const data = app.getAdminDashboardData();
-                document.getElementById("total-products").textContent = app.getProducts().length;
-                document.getElementById("trending-products").textContent = app.getTrendingProducts().length;
-                document.getElementById("pending-orders").textContent = data.pendingOrders;
-                document.getElementById("completed-orders").textContent = data.completedOrders;
-                document.getElementById("total-videos").textContent = app.getVideos().length;
+            async function loadDashboard() {
+                try {
+                    const data = await app.getAdminDashboardData();
+                    document.getElementById("total-products").textContent = app.getProducts().length;
+                    document.getElementById("trending-products").textContent = app.getTrendingProducts().length;
+                    document.getElementById("pending-orders").textContent = data.pendingOrders;
+                    document.getElementById("completed-orders").textContent = data.completedOrders;
+                    document.getElementById("total-videos").textContent = app.getVideos().length;
+                } catch (error) {
+                    console.error("Impossible de charger les statistiques des commandes.", error);
+                    document.getElementById("pending-orders").textContent = "—";
+                    document.getElementById("completed-orders").textContent = "—";
+                    alert(error.message || "Impossible de charger les commandes depuis Supabase.");
+                }
             }
 
             async function handleAddProduct(e) {
@@ -910,24 +919,29 @@
                 return `<a href="${paymentProof}" target="_blank" rel="noopener noreferrer">Voir</a>`;
             }
 
-            function loadOrders() {
-                const orders = app.getOrders();
+            async function loadOrders() {
                 const tbody = document.getElementById("orders-tbody");
+                tbody.innerHTML =
+                    '<tr><td colspan="10" style="text-align: center; padding: 2rem; color: var(--texte-secondaire);">Chargement des commandes…</td></tr>';
 
-                if (orders.length === 0) {
-                    tbody.innerHTML =
-                        '<tr><td colspan="9" style="text-align: center; padding: 2rem; color: var(--texte-secondaire);">Aucune commande pour le moment</td></tr>';
-                    return;
-                }
+                try {
+                    const orders = await app.getAdminOrders();
 
-                tbody.innerHTML = orders
-                .map(
-                    (order) => `
+                    if (orders.length === 0) {
+                        tbody.innerHTML =
+                            '<tr><td colspan="10" style="text-align: center; padding: 2rem; color: var(--texte-secondaire);">Aucune commande enregistrée dans Supabase pour le moment.</td></tr>';
+                        return;
+                    }
+
+                    tbody.innerHTML = orders
+                    .map(
+                        (order) => `
           <tr>
             <td>#${order.id}</td>
             <td>${escapeHtml(order.customerName)}</td>
             <td>${escapeHtml(order.customerPhone)}</td>
             <td>${escapeHtml(order.productTitle || "—")}</td>
+            <td>${Number(order.finalTotal).toLocaleString("fr-FR")} FCFA</td>
             <td>${order.paymentMethod === "mobile_money" ? "MTN Mobile Money" : "À la livraison"}</td>
             <td>
               <span class="status-badge status-${order.status}">
@@ -936,18 +950,15 @@
             </td>
             <td>${new Date(order.createdDate).toLocaleDateString("fr-FR")}</td>
             <td>${renderPaymentProof(order.paymentProof)}</td>
-            <td>
-              <button onclick="updateOrderStatus(${order.id}, '${
-                        order.status === "pending" ? "completed" : "pending"
-                    }')" class="btn btn-primaire" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">
-                ${order.status === "pending" ? "Complétée" : "Attente"}
-              </button>
-                            ${order.status === "completed" ? `<button onclick="deleteCompletedOrder(${order.id})" class="btn btn-secondaire" style="padding: 0.4rem 0.8rem; font-size: 0.85rem; margin-left: 0.4rem;">Supprimer</button>` : ""}
-            </td>
+            <td>${escapeHtml(order.customerAddress)}</td>
           </tr>
         `
-                )
-                .join("");
+                    )
+                    .join("");
+                } catch (error) {
+                    console.error("Impossible de charger les commandes.", error);
+                    tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 2rem; color: var(--texte-secondaire);">${escapeHtml(error.message || "Impossible de charger les commandes depuis Supabase.")}</td></tr>`;
+                }
             }
 
             function escapeHtml(value) {

@@ -579,6 +579,12 @@ for select using (true);
 create policy ad_videos_manage_admin on public.ad_videos
 for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+grant select on public.profiles to authenticated;
+grant update (name, profile_image) on public.profiles to authenticated;
+grant select on public.products to anon, authenticated;
+grant insert, update, delete on public.products to authenticated;
+grant usage, select on sequence public.products_id_seq to authenticated;
+
 create or replace function public.get_video_engagement_counts(p_video_ids bigint[])
 returns table (video_id bigint, view_count bigint, like_count bigint)
 language sql
